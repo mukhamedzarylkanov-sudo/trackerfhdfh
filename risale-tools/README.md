@@ -7,6 +7,11 @@ owner's private Google Drive folder "risale project".
 - `lugat2.py` – parses the second dictionary (word, origin A./F./T., Arabic spelling, meaning).
 - `match.py`  – matches book words to dictionary headwords using the rules below.
 - `compare.py` – first exploratory comparison (hyphen / apostrophe differences).
+- `match2.py` – current matcher using both dictionaries (writes links.json).
+- `roots.py`, `roots_common.py` – Arabic root families (writes roots.json).
+- `checklist.py` – lists doubtful links and root conflicts for the owner to check.
+
+Requirements: `pip install zeyrek nltk`; poppler `pdftotext`.
 
 Usage: put extracted text in `<W>/txt/*.txt` (pdftotext -layout), then `python match.py <W>`.
 
@@ -21,3 +26,13 @@ Usage: put extracted text in `<W>/txt/*.txt` (pdftotext -layout), then `python m
 8. Native Turkish words (verbs, pronouns, numbers, postpositions) are never linked (beni, nasıl, edip).
 9. Names (capitalised, almost never lowercase) are never linked (Said, Ali).
 10. Ties between look-alike words are broken by the second dictionary and its Arabic spelling.
+11. Dictionary 2 confirmation beats a closer-looking match found only in dictionary 1 (yani → ya'nî, not yâni).
+12. Short hat-less words (baş, ad, had) get a hat only if dictionary 2 confirms it.
+13. Apostrophe-insertion and vowel-insertion matches on modern Turkish words need dictionary 2 to name the modern word.
+
+## Root family rules
+1. Dictionary 1 notes like "(a.i. emn'den)" are the main source.
+2. Roots are also taken from dictionary 2's Arabic spelling (ISRI stemmer); weak for و/ي/ء roots.
+3. A note is corrected only when its root letters are missing from the word's Arabic spelling
+   and exactly one full 3-letter root fits (ihsân: note hısn حصن → حسن).
+4. Doubled letters count once (dikkat دقت fits دقق); homograph spellings that fit keep the note.
