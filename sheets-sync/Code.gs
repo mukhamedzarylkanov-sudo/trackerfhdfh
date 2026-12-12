@@ -142,10 +142,17 @@ function run_(full) {
     var known = {}; tasks.forEach(function (t) { known[t.k] = t; });
     Object.keys(table).forEach(function (id) {
       Object.keys(table[id].v).forEach(function (k) {
-        if (!known[k] && k.indexOf('p_') !== 0) { known[k] = { k: k, n: k.toUpperCase(), b: false, min: 1, lv: 'fixed', del: true, unknown: true }; tasks.push(known[k]); }
+        if (known[k] || k.indexOf('p_') === 0 || /__pg$/.test(k)) return;
+        known[k] = { k: k, n: k.toUpperCase(), b: false, min: 1, lv: 'fixed', del: true, unknown: true }; tasks.push(known[k]);
       });
     });
-    var cols = tasks.filter(function (t) { return !t.del; }).concat(tasks.filter(function (t) { return t.del; }));
+    // "Started at page" numbers (<key>__pg) get their own column right after their task
+    var pgSeen = {}; Object.keys(table).forEach(function (id) { Object.keys(table[id].v).forEach(function (k) { if (/__pg$/.test(k)) pgSeen[k] = 1; }); });
+    var cols = [];
+    tasks.filter(function (t) { return !t.del; }).concat(tasks.filter(function (t) { return t.del; })).forEach(function (t) {
+      cols.push(t);
+      if (pgSeen[t.k + '__pg']) cols.push({ k: t.k + '__pg', n: t.n + ' started at page', b: false, min: 1, lv: t.lv, del: t.del, page: true });
+    });
     var fixed = tasks.filter(function (t) { return !t.del && t.lv === 'fixed'; });
 
     var person = function (e) {
@@ -243,6 +250,7 @@ function writeData_(ss, table, cols, fixed, person, score, tz) {
   // colours: green = minimum reached, gold = started but under the minimum
   var rules = [];
   cols.forEach(function (t, i) {
+    if (t.page) return;   // a page number is not a count
     var col = 4 + i, rng = sh.getRange(2, col, R, 1), a = rng.getA1Notation().split(':')[0];
     rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=AND(ISNUMBER(' + a + '),' + a + '>=' + t.min + ')')
       .setBackground(COLORS.green).setFontColor(COLORS.greenText).setRanges([rng]).build());

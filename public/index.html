@@ -53,6 +53,10 @@ main{padding:0 max(5vw,16px) 48px;margin-top:-50px}
 .row.met .chk{background:var(--ok);border-color:var(--ok)}
 .chk svg{width:26px;height:26px;opacity:0}.row.met .chk svg{opacity:1}
 .ctr{display:flex;align-items:center;gap:6px}
+.nm{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pgf{display:flex;align-items:center;gap:6px;font:500 13px Figtree,sans-serif;color:var(--mute);white-space:nowrap}
+.pgf input{width:64px;height:30px;padding:0 6px;text-align:center;font:600 15px Figtree,sans-serif;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
+.pgf input:focus{outline:none;border-color:var(--ind)}
 .ctr button{width:44px;height:44px;border-radius:12px;border:0;background:var(--ind2);color:var(--ink);font:600 22px/1 Figtree,sans-serif;cursor:pointer}
 .ctr button:hover{filter:brightness(.95)}
 .ctr button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
@@ -635,15 +639,17 @@ header.compact .bell{opacity:0;pointer-events:none}
 <script>
 {
 // Tasks: fixed and suggested come from the database (config/tasks, set by the head and admins); personal ones are each person's own.
-const DEF_TASKS=[{k:'fth',n:'FTH',min:1,b:1},{k:'vaka',n:"VAK'A",min:1,b:1},{k:'kk',n:'KK',min:3},{k:'cv',n:'CV',min:10},{k:'rnk',n:'RNK',min:10},{k:'prl',n:'PRL',min:15},{k:'tvhd',n:'TVHD',min:10},{k:'zkr',n:'ZKR',min:10}].map(t=>Object.assign({lv:'fixed',b:0},t));
+const DEF_TASKS=[{k:'fth',n:'FTH',min:1,b:1},{k:'vaka',n:"VAK'A",min:1,b:1},{k:'kk',n:'KK',min:3},{k:'cv',n:'CV',min:10},{k:'rnk',n:'RNK',min:10,pg:1},{k:'prl',n:'PRL',min:15,pg:1},{k:'tvhd',n:'TVHD',min:10},{k:'zkr',n:'ZKR',min:10}].map(t=>Object.assign({lv:'fixed',b:0},t));
 let TASKS=[],TK=[],PUB=[],FIX=[],NF=0;
+// "Started at page" box: RNK and PRL have it unless an admin turned it off; any counter can have it. The page is kept in <key>__pg.
+const PG_DEF=['rnk','prl'],PGS='__pg';
 const KEY_RE=/^[a-z][a-z0-9_]{0,23}$/;
-const cleanTask=(t,lv)=>{const b=t.b?1:0;return {k:String(t.k),n:String(t.n||'').trim().slice(0,24)||'Task',min:b?1:Math.max(1,Math.min(999,Math.round(Number(t.min)||1))),b,lv}};
+const cleanTask=(t,lv)=>{const b=t.b?1:0;return {k:String(t.k),n:String(t.n||'').trim().slice(0,24)||'Task',min:b?1:Math.max(1,Math.min(999,Math.round(Number(t.min)||1))),b,lv,pg:b?0:t.pg===undefined?(PG_DEF.includes(String(t.k))?1:0):(t.pg?1:0)}};
 const newKey=pre=>pre+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function setTasks(){
   const pub=(Array.isArray(S.cfg)?S.cfg:DEF_TASKS).filter(t=>t&&!t.del&&KEY_RE.test(t.k)&&!t.k.startsWith('p_')).map(t=>cleanTask(t,t.lv==='suggested'?'suggested':'fixed'));
   const per=(Array.isArray(S.ptasks)?S.ptasks:[]).filter(t=>t&&!t.del&&KEY_RE.test(t.k)&&t.k.startsWith('p_')).map(t=>cleanTask(t,'personal'));
-  TASKS=pub.concat(per);TK=TASKS.map(t=>t.k);PUB=pub.map(t=>t.k);FIX=pub.filter(t=>t.lv==='fixed');NF=FIX.length}
+  TASKS=pub.concat(per);TK=TASKS.map(t=>t.k).concat(TASKS.filter(t=>t.pg).map(t=>t.k+PGS));PUB=pub.map(t=>t.k);FIX=pub.filter(t=>t.lv==='fixed');NF=FIX.length}
 const full=s=>NF>0&&s>=NF;
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -711,6 +717,7 @@ function blockedFlow(){const b=document.getElementById('askacc'),n=document.getE
 
 const cleanDay=o=>{const out={};for(const k of TK)out[k]=Math.max(0,Math.min(9999,Math.round(Number(o&&o[k])||0)));return out};
 const toDay=v=>Object.assign(cleanDay(v),{updated:v.updated||0});
+const pgKeys=()=>TK.filter(k=>k.endsWith(PGS));
 const scoreOf=v=>FIX.filter(t=>(Number(v[t.k])||0)>=t.min).length;
 const uRef=()=>fdb.collection('users').doc(ME);
 const L={user:{},pub:{},per:{},msgsA:[],msgsG:[],status:{},ready:false};   // pub: shared day docs, per: personal day docs (raw)   // this person's live data
@@ -832,9 +839,9 @@ async function exportAll(){const b=document.getElementById('export');
     const docs=await Promise.race([load(),limit(30000)]);
     const names={};for(const p of A.people)names[p.email]=p.name;
     const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',pt=TASKS.filter(t=>t.lv!=='personal');
-    const rows=[['Email','Name','Date'].concat(pt.map(t=>t.n),['Score'])];
+    const rows=[['Email','Name','Date'].concat(...pt.map(t=>t.pg?[t.n,t.n+' started at page']:[t.n]),['Score'])];
     docs.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:x.email<y.email?-1:1)
-      .forEach(v=>rows.push([v.email,names[v.email]||'',v.date].concat(pt.map(t=>Number(v[t.k])||0),[scoreOf(v)])));
+      .forEach(v=>rows.push([v.email,names[v.email]||'',v.date].concat(...pt.map(t=>t.pg?[Number(v[t.k])||0,Number(v[t.k+PGS])||'']:[Number(v[t.k])||0]),[scoreOf(v)])));
     exportFile=new File(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],'daily-tasks-'+todayKey()+'.csv',{type:'text/csv'});
     b.textContent='Ready: tap to save the file'}
   catch(e){exportFile=null;b.textContent=navigator.onLine?'Could not export. Tap to try again.':'You are offline. Tap to try again.'}
@@ -857,7 +864,7 @@ const ordered=()=>{const pub=TASKS.filter(t=>t.lv!=='personal'),o=Array.isArray(
   return r.filter(t=>t.lv==='fixed').concat(r.filter(t=>t.lv==='suggested'),TASKS.filter(t=>t.lv==='personal'))};
 const LV=[['fixed','Fixed'],['suggested','Suggested'],['personal','Personal · only you see these']];
 let lastOrder='';
-const rowHTML=t=>`<div class="row${t.b?'':' cnt'}" id="r-${t.k}" data-row="${t.k}"><div class="name"><span class="grip" aria-hidden="true">&#8942;&#8942;</span>${t.n}</div>${t.b?`<button class="chk" data-k="${t.k}" aria-label="Mark ${t.n} done" aria-pressed="false">${tick}</button>`:`<div class="ctr"><button data-k="${t.k}" data-d="-1" aria-label="${t.n} minus one"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input type="number" inputmode="numeric" min="0" id="i-${t.k}" data-k="${t.k}" aria-label="${t.n} count"><button data-k="${t.k}" data-d="1" aria-label="${t.n} plus one"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>`}</div>`;
+const rowHTML=t=>`<div class="row${t.b?'':' cnt'}" id="r-${t.k}" data-row="${t.k}"><div class="name"><span class="grip" aria-hidden="true">&#8942;&#8942;</span><span class="nm">${t.n}${t.pg&&!t.b?`<label class="pgf">Started at page <input type="number" inputmode="numeric" min="0" class="pgi" id="g-${t.k}" data-k="${t.k}${PGS}" placeholder="–" aria-label="${t.n}: started at page"></label>`:''}</span></div>${t.b?`<button class="chk" data-k="${t.k}" aria-label="Mark ${t.n} done" aria-pressed="false">${tick}</button>`:`<div class="ctr"><button data-k="${t.k}" data-d="-1" aria-label="${t.n} minus one"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input type="number" inputmode="numeric" min="0" id="i-${t.k}" data-k="${t.k}" aria-label="${t.n} count"><button data-k="${t.k}" data-d="1" aria-label="${t.n} plus one"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>`}</div>`;
 function buildList(){const o=ordered(),sig=JSON.stringify(o);if(sig===lastOrder)return;lastOrder=sig;
 list.innerHTML=LV.map(([lv,lab])=>{const ts=o.filter(t=>t.lv===lv);if(!ts.length&&lv!=='personal')return '';
   return `<div class="lvh"><span>${lab}</span>${lv==='personal'&&ts.length?'<button class="lvb" type="button" data-pedit="1">Edit</button>':''}</div>`+
@@ -884,6 +891,7 @@ function render(){
     if(t.b)r.querySelector('.chk').setAttribute('aria-pressed',String(met(t,v)));
     else{const i=document.getElementById('i-'+t.k);if(document.activeElement!==i)i.value=v[t.k]||'';}
     if(!t.b)document.getElementById('i-'+t.k).placeholder='0';
+    if(t.pg&&!t.b){const g=document.getElementById('g-'+t.k);if(document.activeElement!==g)g.value=v[t.k+PGS]||''}
   }
   {const now={};for(const t of TASKS)now[t.k]=met(t,v);
    if(metBefore&&metDay===cur)for(const t of TASKS){if(now[t.k]===metBefore[t.k])continue;
@@ -912,7 +920,7 @@ function setVal(k,val,day=cur){
 
 let lp=null,drag=null,suppress=false;
 const endLP=()=>{if(lp){clearTimeout(lp.t);lp=null}};
-list.addEventListener('pointerdown',e=>{endLP();if(drag||e.button>0||e.target.tagName==='INPUT'||e.target.closest('.ctr button'))return;const row=e.target.closest('.row');if(!row)return;
+list.addEventListener('pointerdown',e=>{endLP();if(drag||e.button>0||e.target.tagName==='INPUT'||e.target.closest('.ctr button,.pgf'))return;const row=e.target.closest('.row');if(!row)return;
   const x=e.clientX,y=e.clientY,id=e.pointerId;lp={x,y,id,row,t:setTimeout(()=>startDrag(row,y,id),450)}});
 function startDrag(row,y,id){lp=null;suppress=true;if(EXD)EXD();const r=row.getBoundingClientRect();
   drag={row,id,y0:y,top:r.top,h:r.height};row.classList.add('lift');list.classList.add('dragging');
@@ -1205,6 +1213,7 @@ function edHTML(arr,levels){const vis=arr.map((t,i)=>i).filter(i=>!arr[i].del),g
   <div class="tedb"><button type="button" class="ib up" aria-label="Move up"${j?'':' disabled'}>&#8593;</button><button type="button" class="ib dn" aria-label="Move down"${j<vis.length-1?'':' disabled'}>&#8595;</button></div></div>
   <div class="two"><div class="field">Kind<div class="seg tkind" role="radiogroup" aria-label="Kind"><button type="button" role="radio" data-b="1" aria-checked="${!!t.b}">Tick</button><button type="button" role="radio" data-b="0" aria-checked="${!t.b}">Counter</button></div></div>
   <label class="field">Minimum<input class="tm" type="number" inputmode="numeric" min="1" max="999" value="${t.b?1:t.min}"${t.b?' disabled':''}></label></div>
+  ${t.b?'':`<div class="field">Started at page box<div class="seg tpg" role="radiogroup" aria-label="Started at page box"><button type="button" role="radio" data-pg="1" aria-checked="${!!cleanTask(t).pg}">On</button><button type="button" role="radio" data-pg="0" aria-checked="${!cleanTask(t).pg}">Off</button></div></div>`}
   ${levels?`<div class="field">Level<div class="seg tlv" role="radiogroup" aria-label="Level"><button type="button" role="radio" data-l="fixed" aria-checked="${t.lv!=='suggested'}">Fixed</button><button type="button" role="radio" data-l="suggested" aria-checked="${t.lv==='suggested'}">Suggested</button></div></div>`:''}
   <button type="button" class="del tdel">Delete</button></section>`}).join('')+`<button type="button" class="tadd">+ Add a task</button>`+
   (gone.length?`<h4 class="tgh" style="margin-top:22px">Deleted tasks</h4><p class="hint" style="margin:0 4px 10px">Their saved numbers are kept. Restore brings a task back with all of them.</p>`+
@@ -1218,6 +1227,7 @@ function bindEditor(root,get,levels,pre,changed){
     const c=b.closest('.ted');if(!c)return;const i=+c.dataset.i,t=arr[i],vis=arr.map((x,k)=>k).filter(k=>!arr[k].del),j=vis.indexOf(i);
     const swap=(x,y)=>{[arr[x],arr[y]]=[arr[y],arr[x]]};
     if(b.dataset.b!==undefined)t.b=+b.dataset.b;
+    else if(b.dataset.pg!==undefined)t.pg=+b.dataset.pg;
     else if(b.dataset.l)t.lv=b.dataset.l;
     else if(b.classList.contains('up')&&j>0)swap(vis[j-1],i);
     else if(b.classList.contains('dn')&&j<vis.length-1)swap(vis[j+1],i);
@@ -1227,7 +1237,7 @@ function bindEditor(root,get,levels,pre,changed){
     else return;
     draw();changed()});
   return draw}
-const tidy=(arr,lv)=>arr.map(t=>{const c=cleanTask(t,lv||t.lv);return Object.assign({k:c.k,n:c.n,min:c.min,b:c.b},lv?{}:{lv:c.lv},t.del?{del:1}:{})});
+const tidy=(arr,lv)=>arr.map(t=>{const c=cleanTask(t,lv||t.lv);return Object.assign({k:c.k,n:c.n,min:c.min,b:c.b,pg:c.pg},lv?{}:{lv:c.lv},t.del?{del:1}:{})});
 let tdraft=null,tdirty=false;
 const drawT=bindEditor(document.getElementById('tskv'),()=>tdraft,true,'t',()=>{tdirty=true;document.getElementById('tsave').disabled=false;document.getElementById('tsnote').textContent=''});
 function renderTaskPane(){if(!IS_ADMIN||tdirty)return;tdraft=(Array.isArray(S.cfg)?S.cfg:DEF_TASKS).filter(t=>t&&KEY_RE.test(t.k)).map(t=>Object.assign({lv:'fixed'},t));drawT()}
@@ -1429,7 +1439,7 @@ document.getElementById('fcu').addEventListener('click',()=>{if(fk){const n=(day
 document.getElementById('fcnext').addEventListener('click',()=>{const nx=nextFocus();if(nx)openFocus(nx);else closeFocus()});
 document.getElementById('fcx').addEventListener('click',closeFocus);
 document.addEventListener('keydown',e=>{if(fc.hidden)return;if(e.key==='Escape')closeFocus();else if(e.key===' '||e.key==='ArrowUp'){e.preventDefault();document.getElementById('fctap').click()}});
-list.addEventListener('click',e=>{const n=e.target.closest('.name');if(!n)return;const t=TASKS.find(x=>x.k===n.closest('.row').dataset.row);if(t&&!t.b)openFocus(t.k)});
+list.addEventListener('click',e=>{const n=e.target.closest('.name');if(!n||e.target.closest('.pgf'))return;const t=TASKS.find(x=>x.k===n.closest('.row').dataset.row);if(t&&!t.b)openFocus(t.k)});
 
 /* pull down to refresh */
 const ptr=document.getElementById('ptr');let pt=null,ptrBusy=false;
