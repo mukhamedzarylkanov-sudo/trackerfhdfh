@@ -60,7 +60,7 @@ import zeyrek; ma=zeyrek.MorphAnalyzer()
 cache={}
 def analyse(w):
     if w not in cache:
-        try: an=ma.analyze(w)[0]
+        try: an=[p for p in ma.analyze(w)[0] if p.pos!="Unk"]   # 'Unk' = analyser does not know the word
         except Exception: an=[]
         cache[w]=an
     return cache[w]
@@ -83,8 +83,8 @@ for b in books:
             if w.isupper() and len(w)>1: w=low(w)
             forms[w]+=1
             base=re.sub(r"-y?[ıiuü]$","",strip_suffix_apos(w)[0])
-            if w[0].isupper() and j>0: capmid[k1(base)]+=1
-            if w[0].islower(): lowcnt[k1(base)]+=1
+            if w[0].isupper() and j>0: capmid[k0(base)]+=1
+            if w[0].islower(): lowcnt[k0(base)]+=1
 def pick(book, cands, tier):
     """tie-break: prefer D2 entries, hats agreeing with the book, no extra apostrophes."""
     hats={i for i,ch in enumerate(k0(book)) if ch in "âîû"}
@@ -105,7 +105,7 @@ for n_,(w,c) in enumerate(forms.items()):
     base,sap=strip_suffix_apos(w); iz=False
     m=re.match(r"^(.+)-(y?[ıiuü])$",base)
     if m: base,iz=m.group(1),True
-    if base[0].isupper() and capmid[k1(base)]>5*lowcnt[k1(base)] and not any(p.lemma[:1].islower() for p in analyse(base)):
+    if base[0].isupper() and capmid[k0(base)]>5*lowcnt[k0(base)] and not any(p.lemma[:1].islower() and k0(p.lemma)==k0(base) and lowcnt[k0(base)]>0 for p in analyse(base)):
         tier,cands=lookup(base); cands=[x for x in cands if x[1][0].isupper()]
         if not cands: out[w]={"st":"name"}; why["name"]+=c; continue
     else:
