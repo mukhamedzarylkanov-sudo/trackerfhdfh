@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function em() { return request.auth.token.email.lower(); }
+    // Level 1, head: hard-coded owner. Everything.
+    function owner() { return signedIn() && em() in ['mukhamed.zarylkanov@ykc.edu.mk']; }
+    function listed(e) { return exists(/databases/$(db)/documents/allowed/$(e)); }
+    function entry(e) { return get(/databases/$(db)/documents/allowed/$(e)).data; }
+    function isAdminEntry(d) { return d.get('role', '') == 'admin' || d.get('admin', false) == true; }
+    // Level 2, admin (role 'admin'; older entries use admin: true): like the head, but only the head makes admins.
+    function admin() { return signedIn() && (owner() || (listed(em()) && isAdminEntry(entry(em())))); }
+    function member() { return signedIn() && (owner() || listed(em())); }
+    // Level 3, group leader: only their own group (set by an admin).
+    function leader() { return signedIn() && listed(em()) && entry(em()).get('role', '') == 'leader' && entry(em()).get('group', '') != ''; }
+    function myGroup() { return entry(em()).get('group', ''); }
+    function inMyGroup(e) { return leader() && listed(e) && entry(e).get('group', '') == myGroup(); }
+    function myGroupTo() { return listed(em()) && entry(em()).get('group', '') != '' ? 'group:' + entry(em()).get('group', '') : '-'; }
+
+    // The team list (with each person's level and group).
+    match /allowed/{e} {
+      allow read: if admin() || (signedIn() && e == em()) || (leader() && resource.data.group == myGroup());
+      // Admins add, change and remove non-admins; only the head makes, changes or removes admins.
+      allow create: if owner() || (admin() && !isAdminEntry(request.resource.data));
+      allow update: if owner() || (admin() && !isAdminEntry(resource.data) && !isAdminEntry(request.resource.data));
+      allow delete: if owner() || (admin() && !isAdminEntry(resource.data));
+    }
+    // Access requests: someone not on the list asks to join; the head and admins approve (add to allowed) or decline.
+    match /requests/{e} {
+      allow read: if admin() || (signedIn() && e == em());
+      allow create, update: if signedIn() && e == em() && !owner() && !listed(em())
+                            && request.resource.data.keys().hasOnly(['email', 'name', 'created'])
+                            && request.resource.data.email == em()
+                            && request.resource.data.name is string && request.resource.data.name.size() <= 80
+                            && request.resource.data.created is string && request.resource.data.created.size() <= 20;
+      allow delete: if admin() || (signedIn() && e == em());
+    }
+    // Push tokens: one per phone, written by its owner; only the server (Cloud Functions) reads them.
+    match /tokens/{t} {
+      allow create, update: if member() && request.resource.data.email == em()
+                            && request.resource.data.keys().hasOnly(['email', 'created', 'ua']);
+      allow delete: if signedIn() && resource.data.email == em();
+    }
+    // Fixed and suggested tasks: everyone reads them, the head and admins change them.
+    match /config/{x} {
+      allow read: if member();
+      allow write: if admin() && x == 'tasks' && request.resource.data.keys().hasOnly(['list', 'updated', 'by'])
+                   && request.resource.data.list is list && request.resource.data.list.size() <= 120;
+    }
+    // Each person's profile and days: only they write them; they, admins and their group leader read them.
+    match /users/{e} {
+      allow read: if admin() || (member() && e == em()) || inMyGroup(e);
+      allow write: if member() && e == em()
+                     && request.resource.data.keys().hasOnly(['email', 'name', 'order', 'firstSeen', 'lastSeen', 'notify'])
+                     && (!('notify' in request.resource.data) || (request.resource.data.notify is map && request.resource.data.notify.keys().hasOnly(['remind', 'hour', 'tz'])))
+                     && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+                     && (!('order' in request.resource.data) || (request.resource.data.order is list && request.resource.data.order.size() <= 60));
+      match /days/{d} {
+        allow read: if admin() || (member() && e == em()) || inMyGroup(e);
+        allow write: if member() && e == em() && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                     && request.resource.data.email == em() && request.resource.data.date == d;
+      }
+      // Personal tasks and their numbers: only the person themself, nobody else.
+      match /pdays/{d} {
+        allow read: if member() && e == em();
+        allow write: if member() && e == em() && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+                     && request.resource.data.email == em() && request.resource.data.date == d;
+      }
+      match /private/{x} {
+        allow read: if member() && e == em();
+        allow write: if member() && e == em() && x == 'tasks' && request.resource.data.keys().hasOnly(['list'])
+                     && request.resource.data.list is list && request.resource.data.list.size() <= 120;
+      }
+    }
+    // The head's and admins' Team view and Export read everyone's days.
+    match /{path=**}/days/{d} {
+      allow read: if admin();
+    }
+    // Messages: the head and admins write to anyone; a group leader only to their group or one of its people.
+    match /messages/{id} {
+      allow read: if admin() || (member() && resource.data.to in ['all', em(), myGroupTo()]) || (leader() && resource.data.from == em());
+      allow create: if admin() || (leader() && request.resource.data.from == em()
+                       && (request.resource.data.to == 'group:' + myGroup()
+                           || (request.resource.data.to != 'all' && inMyGroup(request.resource.data.to))));
+      allow update: if admin();
+      allow delete: if admin() || (leader() && resource.data.from == em());
+    }
+    // Seen / done marks: each person writes only their own; 'from' copies the message's sender so a group leader can see them.
+    function msgFor(m) { return m.to in ['all', em(), myGroupTo()]; }
+    match /status/{id} {
+      allow read: if admin() || (member() && resource.data.email == em()) || (leader() && resource.data.from == em());
+      allow create, update: if member() && request.resource.data.email == em()
+                            && id == request.resource.data.msg + '_' + em()
+                            && request.resource.data.keys().hasOnly(['msg', 'email', 'seen', 'done', 'from'])
+                            && msgFor(get(/databases/$(db)/documents/messages/$(request.resource.data.msg)).data)
+                            && (!('from' in request.resource.data) || request.resource.data.from == get(/databases/$(db)/documents/messages/$(request.resource.data.msg)).data.get('from', ''));
+      allow delete: if admin() || (leader() && resource.data.from == em());
+    }
+  }
+}
