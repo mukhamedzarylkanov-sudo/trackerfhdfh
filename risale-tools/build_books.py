@@ -11,7 +11,7 @@ def clean_line(l):
     l=AR.sub(" [Arapça] ",l)
     l=re.sub(r"(\[Arapça\]\s*)+","[Arapça] ",l)
     return re.sub(r"\s{2,}"," ",l).strip()
-stats=[]
+stats=[]; PAGES=[]
 for b,title in TITLES.items():
     pages=open(f"{W}/txt/{b}.txt",encoding="utf-8").read().split("\f")
     out=[f"# {title}\n",f"Kaynak: Bediüzzaman Said Nursî, Risale-i Nur Külliyatı, {title} (Şahdamar Yayınları). "
@@ -47,9 +47,11 @@ for b,title in TITLES.items():
         paras=[p.strip() for p in paras if p and p.strip() and p.strip()!="[Arapça]"]
         if not paras: continue
         sec=f" · {section}" if section else ""
+        PAGES.append({"b":b,"title":title,"sec":section,"p":pno,"paras":paras})
         out.append(f"\n## [{title}{sec} · s. {pno if pno else '?'}]\n")
         out.extend(p+"\n" for p in paras)
     fn=f"{OUT}/{list(TITLES).index(b)+1:02d}_{b}.md"
     open(fn,"w",encoding="utf-8").write("\n".join(out))
     stats.append((fn,len(pages),os.path.getsize(fn)))
+import json; json.dump(PAGES,open(f"{W}/pages.json","w"),ensure_ascii=False)
 for s in stats: print(s)

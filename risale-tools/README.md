@@ -11,6 +11,8 @@ owner's private Google Drive folder "risale project".
 - `roots.py`, `roots_common.py` – Arabic root families (writes roots.json).
 - `build_books.py` – one Markdown file per book with [Book · Section · s. page] markers.
 - `build_glossary.py` – combined dictionary (16_lugat.md) and root families (17_kok_aileleri.md).
+- `build_index.py` – fast-access structures: per-page 'Kelimeler' line, concordance ('Geçtiği yerler') in the lügat, fihrist (00_fihrist.md), izafet expressions (hüsn-i zann = hüsn-ü zan).
+  Build order: build_books.py → build_glossary.py → build_index.py.
 - `PROJECT_INSTRUCTIONS.md` – instructions for the Claude Project.
 - `checklist.py` – lists doubtful links and root conflicts for the owner to check.
 
