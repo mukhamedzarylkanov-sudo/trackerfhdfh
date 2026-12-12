@@ -9,6 +9,9 @@ owner's private Google Drive folder "risale project".
 - `compare.py` – first exploratory comparison (hyphen / apostrophe differences).
 - `match2.py` – current matcher using both dictionaries (writes links.json).
 - `roots.py`, `roots_common.py` – Arabic root families (writes roots.json).
+- `build_books.py` – one Markdown file per book with [Book · Section · s. page] markers.
+- `build_glossary.py` – combined dictionary (16_lugat.md) and root families (17_kok_aileleri.md).
+- `PROJECT_INSTRUCTIONS.md` – instructions for the Claude Project.
 - `checklist.py` – lists doubtful links and root conflicts for the owner to check.
 
 Requirements: `pip install zeyrek nltk`; poppler `pdftotext`.
@@ -36,3 +39,8 @@ Usage: put extracted text in `<W>/txt/*.txt` (pdftotext -layout), then `python m
 3. A note is corrected only when its root letters are missing from the word's Arabic spelling
    and exactly one full 3-letter root fits (ihsân: note hısn حصن → حسن).
 4. Doubled letters count once (dikkat دقت fits دقق); homograph spellings that fit keep the note.
+
+## Decisions (owner, 2026-12-12)
+- Same-spelling different words (arz, halk, sâir, sevâb, adem/âdem, vecih): keep all meanings, choose by sentence context.
+- Hak / Hakk’a / Hakk’ın with a capital = Allah.
+- Common modern words (nasıl, tam, asır, satır, sanat, dua) get no gloss.
