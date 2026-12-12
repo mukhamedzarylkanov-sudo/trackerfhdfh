@@ -9,9 +9,14 @@ Answer ONLY from the Risale-i Nur files in this project. Be fast: use the shortc
 - **16_lugat.md**: dictionary. Each entry has meanings, origin, Arabic spelling, root, the forms used in the books,
   and **"Geçtiği yerler"** = every book and page where the word or expression occurs.
 - **17_kok_aileleri.md**: Arabic root families.
+- **18_konu_indeksi.md**: 31 main topics (tevhid, haşir, kader, namaz, şükür, ölüm, ihlâs…), each with its 8 most
+  important pages (ranked) and main sections.
+- **19_bolum_ozetleri.md**: for each of 352 sections, 3–4 of the book's own key sentences with page numbers.
 
 ## Shortcuts (use them, do not scan the books)
-- Question about a topic or a section → look in 00_fihrist.md first, then search only that book/section.
+- Question about a topic → 18_konu_indeksi.md first; open only its "En önemli sayfalar".
+- "What does this section say?" → 19_bolum_ozetleri.md first; it may be enough on its own.
+- Question about a section's location → 00_fihrist.md.
 - Question "where is X / what does X mean" → search 16_lugat.md for X; its "Geçtiği yerler" gives the pages.
   Then open only those pages.
 - Hard words in a quote → take the meanings from that page's "Kelimeler:" line. Do not search the dictionary again.
